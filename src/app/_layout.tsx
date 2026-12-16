@@ -1,10 +1,23 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
+import * as Notifications from 'expo-notifications';
 
 import { Colores } from '@/constants/colores';
+import { SesionProvider, useSesion } from '@/context/SesionContext';
 import { initDatabase } from '@/db/database';
+
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
 const LIMITE_INICIALIZACION_MS = 10000;
 
@@ -55,12 +68,23 @@ export default function RootLayout() {
       onInit={inicializarConLimite}
       onError={(cause) => setError(cause.message)}
     >
-      <Stack screenOptions={{ contentStyle: { backgroundColor: Colores.fondo } }}>
+      <SesionProvider><NavegacionProtegida /></SesionProvider>
+    </SQLiteProvider>
+  );
+}
+
+function NavegacionProtegida() {
+  const { usuario, cargando } = useSesion();
+  return (
+    <Stack screenOptions={{ contentStyle: { backgroundColor: Colores.fondo } }}>
+      <Stack.Screen name="login" options={{ headerShown: false }} />
+      <Stack.Screen name="registro" options={{ headerShown: false }} />
+      <Stack.Protected guard={!cargando && Boolean(usuario)} redirectTo="/login">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="nuevo-reporte" options={{ title: 'Nuevo reporte', headerTintColor: Colores.primario }} />
         <Stack.Screen name="reporte/[id]" options={{ title: 'Detalle del reporte', headerTintColor: Colores.primario }} />
-      </Stack>
-    </SQLiteProvider>
+      </Stack.Protected>
+    </Stack>
   );
 }
 

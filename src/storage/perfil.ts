@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// AsyncStorage guarda pares clave → texto. Usamos un prefijo para ordenar las claves.
-const CLAVE_PERFIL = '@ecoreporte/perfil';
+function clavePerfil(usuarioId: number): string {
+  return `@ecoreporte/perfil/${usuarioId}`;
+}
 
 export type Perfil = {
   nombre: string;
@@ -18,13 +19,13 @@ export function validarPerfil(p: Perfil): string | null {
   return null;
 }
 
-export async function guardarPerfil(perfil: Perfil): Promise<void> {
+export async function guardarPerfil(usuarioId: number, perfil: Perfil): Promise<void> {
   // Solo se puede guardar texto: convertimos el objeto a JSON
-  await AsyncStorage.setItem(CLAVE_PERFIL, JSON.stringify(perfil));
+  await AsyncStorage.setItem(clavePerfil(usuarioId), JSON.stringify(perfil));
 }
 
-export async function obtenerPerfil(): Promise<Perfil> {
-  const texto = await AsyncStorage.getItem(CLAVE_PERFIL);
+export async function obtenerPerfil(usuarioId: number): Promise<Perfil> {
+  const texto = await AsyncStorage.getItem(clavePerfil(usuarioId));
   if (texto === null) return PERFIL_VACIO; // primera vez: no hay nada guardado
   try {
     return { ...PERFIL_VACIO, ...JSON.parse(texto) };
@@ -33,6 +34,6 @@ export async function obtenerPerfil(): Promise<Perfil> {
   }
 }
 
-export async function borrarPerfil(): Promise<void> {
-  await AsyncStorage.removeItem(CLAVE_PERFIL);
+export async function borrarPerfil(usuarioId: number): Promise<void> {
+  await AsyncStorage.removeItem(clavePerfil(usuarioId));
 }

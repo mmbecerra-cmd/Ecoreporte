@@ -1,37 +1,45 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import ReporteItem from '@/components/ReporteItem';
 import { Colores } from '@/constants/colores';
+import { useSesion } from '@/context/SesionContext';
 import { cambiarEstadoReporte, eliminarReporte, listarReportes, type Reporte } from '@/db/reportes';
 
 const CATEGORIAS_RESUMEN = ['Residuos sólidos', 'Contaminación de ríos', 'Áreas verdes', 'Ruido / Aire'];
 
 export default function ReportesScreen() {
   const db = useSQLiteContext();
+  const { usuario } = useSesion();
+  const usuarioId = usuario?.id;
   const [reportes, setReportes] = useState<Reporte[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
+    if (!usuarioId) { setCargando(false); return; }
     setCargando(true);
-    try { setReportes(await listarReportes(db)); setError(null); }
+    try { setReportes(await listarReportes(db, usuarioId)); setError(null); }
     catch (cause) { setError(`No se pudieron cargar los reportes. ${String(cause)}`); }
     finally { setCargando(false); }
-  }, [db]);
+  }, [db, usuarioId]);
 
   useFocusEffect(useCallback(() => { void cargar(); }, [cargar]));
 
   const cambiarEstado = async (reporte: Reporte) => {
-    try { await cambiarEstadoReporte(db, reporte.id, !reporte.resuelto); await cargar(); }
+    if (!usuarioId) return;
+    try { await cambiarEstadoReporte(db, reporte.id, usuarioId, !reporte.resuelto); await cargar(); }
     catch (cause) { setError(`No se pudo actualizar el reporte. ${String(cause)}`); }
   };
   const eliminar = async (reporte: Reporte) => {
-    try { await eliminarReporte(db, reporte.id); await cargar(); }
+    if (!usuarioId) return;
+    try { await eliminarReporte(db, reporte.id, usuarioId); await cargar(); }
     catch (cause) { setError(`No se pudo eliminar el reporte. ${String(cause)}`); }
   };
+
+  if (!usuario) return <Redirect href="/login" />;
 
   return (
     <FlatList

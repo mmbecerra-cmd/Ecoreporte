@@ -8,6 +8,7 @@ export type ReporteNuevo = {
 
 export type Reporte = ReporteNuevo & {
   id: number;
+  usuario_id: number | null;
   resuelto: boolean;
   creado_en: string;
 };
@@ -37,42 +38,48 @@ export function validarReporte(reporte: ReporteNuevo): string | null {
   return null;
 }
 
-export async function listarReportes(db: SQLiteDatabase): Promise<Reporte[]> {
+export async function listarReportes(db: SQLiteDatabase, usuarioId: number): Promise<Reporte[]> {
   const filas = await db.getAllAsync<ReporteFila>(
-    'SELECT id, titulo, categoria, barrio, resuelto, creado_en FROM reportes ORDER BY id DESC'
+    'SELECT id, titulo, categoria, barrio, resuelto, creado_en, usuario_id FROM reportes WHERE usuario_id = ? ORDER BY id DESC',
+    usuarioId
   );
   return filas.map((fila) => ({ ...fila, resuelto: fila.resuelto === 1 }));
 }
 
-export async function getReportePorId(db: SQLiteDatabase, id: number): Promise<Reporte | null> {
+export async function getReportePorId(db: SQLiteDatabase, id: number, usuarioId: number): Promise<Reporte | null> {
   const fila = await db.getFirstAsync<ReporteFila>(
-    'SELECT id, titulo, categoria, barrio, resuelto, creado_en FROM reportes WHERE id = ?',
-    id
+    'SELECT id, titulo, categoria, barrio, resuelto, creado_en, usuario_id FROM reportes WHERE id = ? AND usuario_id = ?',
+    id,
+    usuarioId
   );
   return fila ? { ...fila, resuelto: fila.resuelto === 1 } : null;
 }
 
 export async function crearReporte(
   db: SQLiteDatabase,
+  usuarioId: number,
   reporte: ReporteNuevo
-): Promise<void> {
-  await db.runAsync(
-    'INSERT INTO reportes (titulo, categoria, barrio, creado_en) VALUES (?, ?, ?, ?)',
+): Promise<number> {
+  const resultado = await db.runAsync(
+    'INSERT INTO reportes (titulo, categoria, barrio, creado_en, usuario_id) VALUES (?, ?, ?, ?, ?)',
     reporte.titulo.trim(),
     reporte.categoria,
     reporte.barrio.trim(),
-    new Date().toISOString()
+    new Date().toISOString(),
+    usuarioId
   );
+  return resultado.lastInsertRowId;
 }
 
 export async function cambiarEstadoReporte(
   db: SQLiteDatabase,
   id: number,
+  usuarioId: number,
   resuelto: boolean
 ): Promise<void> {
-  await db.runAsync('UPDATE reportes SET resuelto = ? WHERE id = ?', resuelto ? 1 : 0, id);
+  await db.runAsync('UPDATE reportes SET resuelto = ? WHERE id = ? AND usuario_id = ?', resuelto ? 1 : 0, id, usuarioId);
 }
 
-export async function eliminarReporte(db: SQLiteDatabase, id: number): Promise<void> {
-  await db.runAsync('DELETE FROM reportes WHERE id = ?', id);
+export async function eliminarReporte(db: SQLiteDatabase, id: number, usuarioId: number): Promise<void> {
+  await db.runAsync('DELETE FROM reportes WHERE id = ? AND usuario_id = ?', id, usuarioId);
 }

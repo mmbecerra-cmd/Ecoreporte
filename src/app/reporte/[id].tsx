@@ -1,34 +1,39 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import { Colores } from '@/constants/colores';
+import { useSesion } from '@/context/SesionContext';
 import { cambiarEstadoReporte, getReportePorId, type Reporte } from '@/db/reportes';
 
 export default function ReporteDetalleScreen() {
   const db = useSQLiteContext();
+  const { usuario } = useSesion();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [reporte, setReporte] = useState<Reporte | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
+    if (!usuario) { setCargando(false); return; }
     const idNumerico = Number(id);
     if (!Number.isInteger(idNumerico) || idNumerico < 1) { setError('El identificador no es válido.'); setCargando(false); return; }
     setCargando(true);
-    try { const value = await getReportePorId(db, idNumerico); setReporte(value); setError(value ? null : 'No encontramos este reporte.'); }
+    try { const value = await getReportePorId(db, idNumerico, usuario.id); setReporte(value); setError(value ? null : 'No encontramos este reporte.'); }
     catch (cause) { setError(`No se pudo consultar el reporte. ${String(cause)}`); }
     finally { setCargando(false); }
-  }, [db, id]);
+  }, [db, id, usuario]);
 
   useFocusEffect(useCallback(() => { void cargar(); }, [cargar]));
 
   const alternarEstado = async () => {
-    if (!reporte) return;
-    try { await cambiarEstadoReporte(db, reporte.id, !reporte.resuelto); await cargar(); }
+    if (!reporte || !usuario) return;
+    try { await cambiarEstadoReporte(db, reporte.id, usuario.id, !reporte.resuelto); await cargar(); }
     catch (cause) { setError(`No se pudo actualizar el reporte. ${String(cause)}`); }
   };
+
+  if (!usuario) return <Redirect href="/login" />;
 
   if (cargando) return <View style={styles.center}><ActivityIndicator size="large" color={Colores.primario} /></View>;
   if (!reporte) return <View style={styles.center}><Text style={styles.error}>{error}</Text><Pressable onPress={() => router.back()} style={styles.button}><Text style={styles.buttonText}>Volver</Text></Pressable></View>;

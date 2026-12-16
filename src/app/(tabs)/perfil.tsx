@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Colores } from '@/constants/colores';
+import { useSesion } from '@/context/SesionContext';
 import { guardarPerfil, obtenerPerfil, validarPerfil, type Perfil } from '@/storage/perfil';
 
 export default function PerfilScreen() {
+  const { usuario, cerrarSesion } = useSesion();
   const [perfil, setPerfil] = useState<Perfil>({ nombre: '', barrio: '', correo: '' });
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -12,20 +14,24 @@ export default function PerfilScreen() {
 
   useEffect(() => {
     let activo = true;
-    obtenerPerfil().then((value) => { if (activo) setPerfil(value); })
+    if (!usuario) return;
+    obtenerPerfil(usuario.id).then((value) => { if (activo) setPerfil({ ...value, nombre: value.nombre || usuario.nombre, correo: value.correo || usuario.correo }); })
       .catch((cause) => { if (activo) setMensaje(`No se pudo leer el perfil. ${String(cause)}`); })
       .finally(() => { if (activo) setCargando(false); });
     return () => { activo = false; };
-  }, []);
+  }, [usuario]);
 
   const guardar = async () => {
+    if (!usuario) return;
     const validacion = validarPerfil(perfil);
     if (validacion) { setMensaje(validacion); return; }
     setGuardando(true); setMensaje(null);
-    try { await guardarPerfil(perfil); setMensaje('Perfil guardado correctamente.'); }
+    try { await guardarPerfil(usuario.id, perfil); setMensaje('Perfil guardado correctamente.'); }
     catch (cause) { setMensaje(`No se pudo guardar el perfil. ${String(cause)}`); }
     finally { setGuardando(false); }
   };
+
+  if (!usuario) return null;
 
   if (cargando) return <View style={styles.loading}><ActivityIndicator size="large" color={Colores.primario} /><Text style={styles.muted}>Cargando perfil…</Text></View>;
   return (
@@ -41,6 +47,7 @@ export default function PerfilScreen() {
         <TextInput accessibilityLabel="Correo electrónico" autoCapitalize="none" keyboardType="email-address" onChangeText={(correo) => setPerfil((p) => ({ ...p, correo }))} placeholder="nombre@correo.com" placeholderTextColor={Colores.textoSuave} style={styles.input} value={perfil.correo} />
         {mensaje ? <Text style={mensaje === 'Perfil guardado correctamente.' ? styles.success : styles.error}>{mensaje}</Text> : null}
         <Pressable accessibilityRole="button" disabled={guardando} onPress={() => void guardar()} style={({ pressed, hovered }) => [styles.button, hovered && styles.buttonHover, pressed && styles.buttonPressed, guardando && styles.buttonDisabled]}>{guardando ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.buttonText}>Guardar perfil</Text>}</Pressable>
+        <Pressable accessibilityRole="button" onPress={() => void cerrarSesion()} style={({ pressed, hovered }) => [styles.logoutButton, hovered && styles.logoutHover, pressed && styles.buttonPressed]}><Text style={styles.logoutText}>Cerrar sesión</Text></Pressable>
       </View>
     </ScrollView>
   );
@@ -57,5 +64,6 @@ const styles = StyleSheet.create({
   button: { alignItems: 'center', backgroundColor: '#1B5E20', borderRadius: 12, elevation: 2, justifyContent: 'center', marginTop: 8, minHeight: 50, shadowColor: '#123D17', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 5 },
   buttonHover: { backgroundColor: '#154A19' }, buttonPressed: { opacity: 0.82, transform: [{ scale: 0.99 }] }, buttonDisabled: { opacity: 0.65 },
   buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' }, success: { color: Colores.exito, fontSize: 14 }, error: { color: Colores.error, fontSize: 14 },
+  logoutButton: { alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#E3D8D7', borderRadius: 12, borderWidth: 1, justifyContent: 'center', minHeight: 47 }, logoutHover: { backgroundColor: '#FFF6F5' }, logoutText: { color: '#9B352E', fontSize: 14, fontWeight: '700' },
   loading: { alignItems: 'center', backgroundColor: Colores.fondo, flex: 1, gap: 12, justifyContent: 'center' },
 });

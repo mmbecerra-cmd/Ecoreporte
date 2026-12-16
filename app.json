@@ -8,7 +8,11 @@
     "scheme": "actividad",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "EcoReporte usa Face ID para probar la autenticación biométrica.",
+        "NSLocationWhenInUseUsageDescription": "EcoReporte usa tu ubicación al crear un reporte ambiental."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -33,7 +37,33 @@
           "imageWidth": 76
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "EcoReporte usa Face ID para proteger datos locales de prueba."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "EcoReporte necesita acceso a tus fotos para adjuntar evidencia a un reporte.",
+          "cameraPermission": "EcoReporte necesita usar la cámara para fotografiar un problema ambiental.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "EcoReporte usa tu ubicación solo mientras preparas un reporte."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
